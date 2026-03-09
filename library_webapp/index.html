@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Libra — Library & Store</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+</head>
+<body>
+
+  <!-- ── Sidebar ──────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-mark">◈</span>
+      <div>
+        <div class="logo-name">Libra</div>
+        <div class="logo-sub">Library & Store</div>
+      </div>
+    </div>
+
+    <!-- User card -->
+    <div class="user-card" id="userCard">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <div class="user-info">
+        <div class="user-name"  id="userName">Loading…</div>
+        <div class="user-role" id="userRole"></div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <span class="nav-section-label">MENU</span>
+
+      <!-- Admin only -->
+      <a class="nav-item admin-only" data-page="dashboard" onclick="navigate('dashboard')">
+        <span class="nav-icon">⬡</span> Dashboard
+      </a>
+      <a class="nav-item admin-only" data-page="inventory" onclick="navigate('inventory')">
+        <span class="nav-icon">◫</span> Inventory
+      </a>
+
+      <!-- Both roles -->
+      <a class="nav-item" data-page="sales" onclick="navigate('sales')">
+        <span class="nav-icon">◎</span> New Sale
+      </a>
+
+      <!-- Employee: read-only inventory view -->
+      <a class="nav-item employee-only" data-page="inv-view" onclick="navigate('inv-view')">
+        <span class="nav-icon">◫</span> Products
+      </a>
+
+      <!-- Admin only -->
+      <a class="nav-item admin-only" data-page="history" onclick="navigate('history')">
+        <span class="nav-icon">◷</span> Sales History
+      </a>
+      <a class="nav-item admin-only" data-page="staff" onclick="navigate('staff')">
+        <span class="nav-icon">◑</span> Staff
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="db-status">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Connecting…</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:10px;justify-content:center"
+              onclick="doLogout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <!-- ── Main ─────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- ═══ DASHBOARD (admin only) ═══════════════════════════ -->
+    <section class="page admin-page" id="page-dashboard">
+      <div class="page-header">
+        <div><h1>Dashboard</h1><p class="page-sub">Live overview of your store</p></div>
+        <button class="btn btn-ghost" onclick="loadDashboard()">↻ Refresh</button>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-card" style="--accent:#7c6af7">
+          <div class="stat-icon">◫</div>
+          <div class="stat-value" id="stat-products">—</div>
+          <div class="stat-label">Total Products</div>
+        </div>
+        <div class="stat-card" style="--accent:#f87171">
+          <div class="stat-icon">⚠</div>
+          <div class="stat-value" id="stat-lowstock">—</div>
+          <div class="stat-label">Low Stock (≤5)</div>
+        </div>
+        <div class="stat-card" style="--accent:#38bdf8">
+          <div class="stat-icon">↗</div>
+          <div class="stat-value" id="stat-txns">—</div>
+          <div class="stat-label">Transactions</div>
+        </div>
+        <div class="stat-card" style="--accent:#34d399">
+          <div class="stat-icon" style="font-size:12px;font-weight:800">DZD</div>
+          <div class="stat-value" id="stat-revenue">—</div>
+          <div class="stat-label">Total Revenue</div>
+        </div>
+      </div>
+      <div class="section-header">
+        <h2>Recent Transactions</h2><span class="badge">last 20</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Date</th><th>Cashier</th><th>Customer</th><th>Items</th><th>Total</th></tr></thead>
+          <tbody id="dashSalesTbody"><tr><td colspan="5" class="empty-row">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══ INVENTORY — Admin full control ════════════════════ -->
+    <section class="page admin-page" id="page-inventory">
+      <div class="page-header">
+        <div><h1>Inventory</h1><p class="page-sub">Full product management</p></div>
+        <div class="header-actions">
+          <button class="btn btn-ghost" onclick="loadInventory()">↻ Refresh</button>
+          <button class="btn btn-accent" onclick="openProductModal()">＋ Add Product</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="invSearch" placeholder="Search name, author, barcode…" oninput="filterInventory()"/>
+        </div>
+        <select id="invCatFilter" onchange="filterInventory()" class="select-input">
+          <option value="">All Categories</option>
+          <option>Book</option><option>Furniture</option>
+          <option>Office Supply</option><option>Stationery</option><option>Other</option>
+        </select>
+        <span class="count-badge" id="invCount">0 products</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Barcode</th><th>Author/Brand</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="invTbody"><tr><td colspan="7" class="empty-row">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══ PRODUCTS — Employee read-only view ════════════════ -->
+    <section class="page employee-page" id="page-inv-view">
+      <div class="page-header">
+        <div><h1>Products</h1><p class="page-sub">Browse and print barcodes</p></div>
+        <button class="btn btn-ghost" onclick="loadInvView()">↻ Refresh</button>
+      </div>
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="invViewSearch" placeholder="Search name, barcode…" oninput="filterInvView()"/>
+        </div>
+        <select id="invViewCatFilter" onchange="filterInvView()" class="select-input">
+          <option value="">All Categories</option>
+          <option>Book</option><option>Furniture</option>
+          <option>Office Supply</option><option>Stationery</option><option>Other</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Barcode</th><th>Print</th></tr>
+          </thead>
+          <tbody id="invViewTbody"><tr><td colspan="6" class="empty-row">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══ NEW SALE (both roles) ═════════════════════════════ -->
+    <section class="page" id="page-sales">
+      <div class="page-header">
+        <div><h1>New Sale</h1><p class="page-sub">Scan or search products to build a cart</p></div>
+        <button class="btn btn-ghost" onclick="loadSaleProducts()">↻ Refresh</button>
+      </div>
+      <div class="sale-layout">
+        <div class="sale-left">
+          <div class="form-group">
+            <label>Customer Name</label>
+            <input type="text" id="saleCustomer" value="Walk-in Customer" class="input-field"/>
+          </div>
+
+          <!-- ── USB/HID Scanner input ────────────────────── -->
+          <div class="scanner-section">
+            <div class="scanner-header">
+              <span>🔌 Barcode Scanner</span>
+              <span class="badge" id="scannerStatusBadge" style="background:rgba(52,211,153,0.12);color:var(--green)">Ready</span>
+            </div>
+            <div class="scanner-desc">
+              Connect your USB/Bluetooth barcode scanner. Most scanners work as a keyboard — just focus the field below and scan.
+            </div>
+            <div class="scan-input-wrap">
+              <input type="text" id="scannerInput" class="input-field scan-input"
+                     placeholder="🔌 Click here then scan a barcode…"
+                     autocomplete="off" autocorrect="off" spellcheck="false"
+                     onkeydown="onScannerKey(event)"
+                     oninput="onScannerInput(event)"/>
+              <button class="btn btn-ghost btn-sm" onclick="document.getElementById('scannerInput').focus()">Focus</button>
+            </div>
+            <p class="scanner-hint">Hardware scanners send Enter after the code — it will add instantly.</p>
+          </div>
+
+          <div class="form-row" style="align-items:flex-end">
+            <div class="form-group flex-2">
+              <label>Or Select Manually</label>
+              <select id="saleProdSelect" class="select-input" onchange="onProductPick()">
+                <option value="">— choose a product —</option>
+              </select>
+            </div>
+            <div class="form-group" style="min-width:80px">
+              <label>Qty</label>
+              <input type="number" id="saleQty" value="1" min="1" class="input-field"/>
+            </div>
+            <div class="form-group">
+              <button class="btn btn-accent" onclick="addToCart()">＋ Add</button>
+            </div>
+          </div>
+
+          <div class="product-pills" id="productPills"></div>
+
+          <div class="section-header" style="margin-top:20px">
+            <h2>All Products</h2>
+          </div>
+          <div class="table-wrap short">
+            <table class="data-table">
+              <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th></tr></thead>
+              <tbody id="saleProdTbody"><tr><td colspan="4" class="empty-row">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Cart -->
+        <div class="cart-panel">
+          <div class="cart-header">
+            <span>🛒 Cart</span>
+            <span class="badge" id="cartCount">0 items</span>
+          </div>
+          <div class="cart-body">
+            <table class="data-table cart-table">
+              <thead><tr><th>Product</th><th>Qty</th><th>Unit</th><th>Total</th><th></th></tr></thead>
+              <tbody id="cartTbody"><tr><td colspan="5" class="empty-row">Cart is empty</td></tr></tbody>
+            </table>
+          </div>
+          <div class="cart-footer">
+            <div class="cart-total-row">
+              <span class="cart-total-label">Order Total</span>
+              <span class="cart-total-value" id="cartTotal">0 DZD</span>
+            </div>
+            <button class="btn btn-ghost full-width" onclick="clearCart()" style="margin-bottom:8px">🗑 Clear Cart</button>
+            <button class="btn btn-success full-width" onclick="completeSale()">✅ Complete Sale</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ SALES HISTORY (admin only) ════════════════════════ -->
+    <section class="page admin-page" id="page-history">
+      <div class="page-header">
+        <div><h1>Sales History</h1><p class="page-sub">All completed transactions</p></div>
+        <div class="header-actions">
+          <select id="historyStaffFilter" class="select-input" onchange="loadHistory()" style="width:180px">
+            <option value="">All Staff</option>
+          </select>
+          <button class="btn btn-ghost" onclick="loadHistory()">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Date & Time</th><th>Cashier</th><th>Customer</th><th>Items</th><th>Total</th><th>Details</th></tr></thead>
+          <tbody id="historyTbody"><tr><td colspan="6" class="empty-row">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══ STAFF MANAGEMENT (admin only) ═════════════════════ -->
+    <section class="page admin-page" id="page-staff">
+      <div class="page-header">
+        <div><h1>Staff</h1><p class="page-sub">Manage employee accounts and login history</p></div>
+        <button class="btn btn-accent" onclick="openStaffModal()">＋ Add Employee</button>
+      </div>
+
+      <div class="staff-layout">
+        <!-- Employee list -->
+        <div>
+          <div class="section-header"><h2>Employees</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="staffTbody"><tr><td colspan="5" class="empty-row">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Login history -->
+        <div>
+          <div class="section-header">
+            <h2>Login History</h2>
+            <select id="loginLogFilter" class="select-input" onchange="loadLoginLogs()" style="width:160px;margin-left:12px">
+              <option value="">All Staff</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Date & Time</th><th>User</th><th>Role</th></tr></thead>
+              <tbody id="loginLogTbody"><tr><td colspan="3" class="empty-row">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Product Modal (admin) ─────────────────────────────── -->
+  <div class="modal-overlay" id="productModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add Product</h3>
+        <button class="modal-close" onclick="closeProductModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editProductId"/>
+        <div class="form-row">
+          <div class="form-group flex-2">
+            <label>Product Name *</label>
+            <input type="text" id="fName" class="input-field" placeholder="e.g. Atomic Habits"/>
+          </div>
+          <div class="form-group flex-1">
+            <label>Category *</label>
+            <select id="fCategory" class="select-input" onchange="toggleCategoryFields()">
+              <option>Book</option><option>Furniture</option>
+              <option>Office Supply</option><option>Stationery</option><option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label>Price * (DZD)</label>
+            <input type="number" id="fPrice" class="input-field" placeholder="0" step="1"/>
+          </div>
+          <div class="form-group flex-1">
+            <label>Quantity *</label>
+            <input type="number" id="fQty" class="input-field" placeholder="0" min="0"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <input type="text" id="fDesc" class="input-field" placeholder="Short description…"/>
+        </div>
+        <div id="bookFields" class="category-fields">
+          <div class="fields-section-label">📖 Book Details</div>
+          <div class="form-row">
+            <div class="form-group flex-1"><label>Author</label><input type="text" id="fAuthor" class="input-field"/></div>
+            <div class="form-group flex-1"><label>ISBN</label><input type="text" id="fIsbn" class="input-field" placeholder="978-…"/></div>
+          </div>
+          <div class="form-group"><label>Publisher</label><input type="text" id="fPublisher" class="input-field"/></div>
+        </div>
+        <div id="otherFields" class="category-fields" style="display:none">
+          <div class="fields-section-label">🪑 Item Details</div>
+          <div class="form-row">
+            <div class="form-group flex-1"><label>Brand</label><input type="text" id="fBrand" class="input-field"/></div>
+            <div class="form-group flex-1"><label>Color</label><input type="text" id="fColor" class="input-field"/></div>
+          </div>
+          <div class="form-group"><label>Dimensions</label><input type="text" id="fDimensions" class="input-field"/></div>
+        </div>
+        <div id="barcodePreviewSection" style="display:none">
+          <div class="fields-section-label">🔖 Generated Barcode</div>
+          <div class="barcode-preview-box">
+            <svg id="modalBarcodesvg"></svg>
+            <div id="modalBarcodeNum" class="barcode-num"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeProductModal()">Cancel</button>
+        <button class="btn btn-accent" onclick="saveProduct()">💾 Save Product</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Barcode Modal ─────────────────────────────────────── -->
+  <div class="modal-overlay" id="barcodeModal">
+    <div class="modal" style="max-width:440px">
+      <div class="modal-header">
+        <h3>Product Barcode</h3>
+        <button class="modal-close" onclick="closeBarcodeModal()">✕</button>
+      </div>
+      <div class="modal-body" style="align-items:center;text-align:center">
+        <div id="barcodeProductName" style="font-weight:700;font-size:16px;margin-bottom:16px"></div>
+        <div class="barcode-print-box" id="barcodePrintArea">
+          <svg id="barcodeSvg" style="width:100%;max-width:320px"></svg>
+          <div id="barcodeNumber" class="barcode-num" style="margin-top:6px;font-size:13px;color:#555;letter-spacing:0.1em"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeBarcodeModal()">Close</button>
+        <button class="btn btn-accent" onclick="printBarcode()">🖨 Print Barcode</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Staff Modal ───────────────────────────────────────── -->
+  <div class="modal-overlay" id="staffModal">
+    <div class="modal" style="max-width:460px">
+      <div class="modal-header">
+        <h3 id="staffModalTitle">Add Employee</h3>
+        <button class="modal-close" onclick="closeStaffModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editStaffId"/>
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input type="text" id="sFullName" class="input-field" placeholder="Employee full name"/>
+        </div>
+        <div class="form-group">
+          <label>Username *</label>
+          <input type="text" id="sUsername" class="input-field" placeholder="Login username (lowercase)"/>
+        </div>
+        <div class="form-group" id="sPasswordGroup">
+          <label>Password *</label>
+          <input type="password" id="sPassword" class="input-field" placeholder="Set a password"/>
+        </div>
+        <div class="form-group">
+          <label>Role</label>
+          <select id="sRole" class="select-input">
+            <option value="employee">Employee</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div id="staffError" class="login-error" style="display:none"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeStaffModal()">Cancel</button>
+        <button class="btn btn-accent" onclick="saveStaff()">💾 Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Sale Detail Modal ─────────────────────────────────── -->
+  <div class="modal-overlay" id="saleDetailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Sale Details</h3>
+        <button class="modal-close" onclick="closeSaleDetail()">✕</button>
+      </div>
+      <div class="modal-body" id="saleDetailBody"></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeSaleDetail()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Toast ─────────────────────────────────────────────── -->
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
